@@ -155,6 +155,14 @@ void readModelParams(ModelParams *modelParams, FILE *paramFile) {
 
   while (fgets(line, sizeof(line), paramFile) != NULL) {  // while not EOF or
                                                           // error
+    // If the line exceeded the buffer, discard the remainder of the line so
+    // long comments (or trailing columns) are not parsed as new lines.
+    if (strchr(line, '\n') == NULL) {
+      int ch;
+      while ((ch = fgetc(paramFile)) != '\n' && ch != EOF) {
+      }
+    }
+
     // remove trailing comments:
     isComment = stripComment(line, COMMENT_CHARS);
 
@@ -180,19 +188,6 @@ void readModelParams(ModelParams *modelParams, FILE *paramFile) {
         exit(EXIT_CODE_INPUT_FILE_ERROR);
       }
 
-      if (strcmp(strValue, "*") == 0) {
-        // This used to mean "spatially varying" when sipnet supported multiple
-        // sites, but now this is an error
-        logError("reading parameter %s; '*' is no longer supported\n", pName);
-        exit(EXIT_CODE_BAD_PARAMETER_VALUE);
-      }
-      errno = 0;
-      value = strtod(strValue, &errc);
-      if (errc == strValue || *errc != '\0' || errno == ERANGE) {
-        logError("parameter %s has invalid numeric value: '%s'\n", pName,
-                 strValue);
-        exit(EXIT_CODE_BAD_PARAMETER_VALUE);
-      }
       paramIndex = locateParam(modelParams, pName);
 
       if (paramIndex == -1) {  // not found
@@ -218,6 +213,19 @@ void readModelParams(ModelParams *modelParams, FILE *paramFile) {
                  pName);
         exit(EXIT_CODE_INPUT_FILE_ERROR);
       } else {  // otherwise, we're good to go
+        if (strcmp(strValue, "*") == 0) {
+          // This used to mean "spatially varying" when sipnet supported
+          // multiple sites, but now this is an error
+          logError("reading parameter %s; '*' is no longer supported\n", pName);
+          exit(EXIT_CODE_BAD_PARAMETER_VALUE);
+        }
+        errno = 0;
+        value = strtod(strValue, &errc);
+        if (errc == strValue || *errc != '\0' || errno == ERANGE) {
+          logError("parameter %s has invalid numeric value: '%s'\n", pName,
+                   strValue);
+          exit(EXIT_CODE_BAD_PARAMETER_VALUE);
+        }
         // set param to point to the appropriate parameter, for easier access
         param = &(modelParams->params[paramIndex]);
         if (!isfinite(value)) {
